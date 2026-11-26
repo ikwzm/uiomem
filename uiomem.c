@@ -1468,7 +1468,7 @@ static struct uiomem_object* uiomem_object_create(const char* name, struct devic
 
 /**
  * uiomem_object_setup() - Set up and register a uiomem object.
- * @this:       Pointer to the udmabuf object.
+ * @this:       Pointer to the uiomem object.
  * @phys_addr:  Physical address.
  * @size:       size.
  * Return:      0 on success, or a negative error code on failure.
@@ -1599,7 +1599,7 @@ static int uiomem_object_destroy(struct uiomem_object* this)
  *
  * The object status is checked under status_lock to prevent
  * acquiring a reference after the object has been marked as
- * UDMABUF_OBJECT_DEAD.
+ * UIOMEM_OBJECT_DEAD.
  *
  */
 static int  uiomem_object_get(struct uiomem_object* this)
@@ -1787,7 +1787,7 @@ DEFINE_UIOMEM_OPTION(coherent , bool, 2, 2)
  * @dev:        handle to the device structure or NULL.
  * @name:       device name or NULL.
  * @id:         device id or negative integer.
- * Return:      Pointer to the found udmabuf device entry or NULL.
+ * Return:      Pointer to the found uiomem device entry or NULL.
  */
 #if (USE_DEVICE_LIST == 1)
 static struct uiomem_device_entry* uiomem_device_list_search(struct device *dev, const char* name, int id)
@@ -1838,9 +1838,9 @@ static struct uiomem_device_entry* uiomem_device_list_search(struct device *dev,
  * @addr:       iomem addresss.
  * @size:       iomem size.
  * @option      option.
- * @prep_remove prepare function when remove entry from udmabuf device list or NULL.
- * @post_remove post function when remove entry from udmabuf device list or NULL.
- * Return:      pointer to the udmabuf device entry or NULL.
+ * @prep_remove prepare function when remove entry from uiomem device list or NULL.
+ * @post_remove post function when remove entry from uiomem device list or NULL.
+ * Return:      pointer to the uiomem device entry or NULL.
  */
 #if (USE_DEVICE_LIST == 1)
 static struct uiomem_device_entry* uiomem_device_list_create_entry(struct device *dev, struct device *parent, const char* name, int id, u64 addr, u64 size, u64 option, void (*prep_remove)(struct device*), void (*post_remove)(struct device*))
@@ -1927,7 +1927,7 @@ static struct uiomem_device_entry* uiomem_device_list_create_entry(struct device
     
 /**
  * uiomem_device_list_delete_entry() - Delete uiomem device entry from list.
- * @entry:      Pointer to the udmabuf device entry.
+ * @entry:      Pointer to the uiomem device entry.
  */
 #if (USE_DEVICE_LIST == 1)
 static void uiomem_device_list_delete_entry(struct uiomem_device_entry* entry)
@@ -1942,7 +1942,7 @@ static void uiomem_device_list_delete_entry(struct uiomem_device_entry* entry)
 
 /**
  * uiomem_device_list_remove_entry() - Remove uiomem device entry from list with remove functions.
- * @entry:      Pointer to the udmabuf device entry.
+ * @entry:      Pointer to the uiomem device entry.
  */
 #if (USE_DEVICE_LIST == 1)
 static void uiomem_device_list_remove_entry(struct uiomem_device_entry* entry)
@@ -1978,7 +1978,7 @@ static void uiomem_device_list_cleanup(void)
 /**
  * DOC: Uiomem Platform Device section.
  *
- * This section defines the udmabuf platform device.
+ * This section defines the uiomem platform device.
  *
  * * uiomem_platform_device_create() - Create uiomem platform device and add to device list.
  * * uiomem_platform_device_del()    - Delete uiomem platform device before remove from device list.
@@ -1995,7 +1995,7 @@ static void uiomem_device_list_cleanup(void)
 static void uiomem_platform_device_del(struct device* dev)
 {
     /*
-     * platform_device_del() calls udmabuf_platform_driver_remove()
+     * platform_device_del() calls uiomem_platform_driver_remove()
      */
     platform_device_del(to_platform_device(dev));
 }
