@@ -66,7 +66,7 @@ MODULE_DESCRIPTION("User space mappable io-memory device driver");
 MODULE_AUTHOR("ikwzm");
 MODULE_LICENSE("Dual BSD/GPL");
 
-#define DRIVER_VERSION     "1.5.0-alpha.1"
+#define DRIVER_VERSION     "1.5.0-alpha.2"
 #define DRIVER_NAME        "uiomem"
 #define DEVICE_NAME_FORMAT "uiomem%d"
 #define DEVICE_MAX_NUM      256
@@ -1762,9 +1762,12 @@ static int uiomem_property_read_option(struct device *dev, u64* value)
     return uiomem_property_read_u64(dev, "option", value);
 }
 /**
- * uiomem_get_option_shareable()   - Get shareable property from option[0:0].
- * uiomem_get_option_cached()      - Get cached    property from option[1:1].
- * uiomem_get_option_coherent()    - Get coherent  property from option[2:2].
+ * uiomem_get_option_shareable()     - Get shareable property from option[ 0: 0].
+ * uiomem_get_option_cached()        - Get cached    property from option[ 1: 1].
+ * uiomem_get_option_coherent()      - Get coherent  property from option[ 2: 2].
+ * uiomem_get_option_sync_mode()     - Get sync-mode property from option[17:16].
+ * uiomem_get_option_sync_always()   - Get sync-mode property from option[18:18].
+ * uiomem_get_option_set_sync_mode() - Get sync-mode property from option[19:19].
  * @option:     option.
  */
 #define DEFINE_UIOMEM_OPTION(name,type,lo,hi)             \
@@ -1775,12 +1778,74 @@ static inline type uiomem_get_option_ ## name(u64 option) \
                                    (((u64)1 << sft)-1);   \
     return (type)((option >> (lo)) & mask);               \
 }
-DEFINE_UIOMEM_OPTION(shareable, bool, 0, 0)
-DEFINE_UIOMEM_OPTION(cached   , bool, 1, 1)
-DEFINE_UIOMEM_OPTION(coherent , bool, 2, 2)
+DEFINE_UIOMEM_OPTION(shareable    , bool,  0, 0)
+DEFINE_UIOMEM_OPTION(cached       , bool,  1, 1)
+DEFINE_UIOMEM_OPTION(coherent     , bool,  2, 2)
+DEFINE_UIOMEM_OPTION(sync_mode    , int , 16,17)
+DEFINE_UIOMEM_OPTION(sync_always  , bool, 18,18)
+DEFINE_UIOMEM_OPTION(set_sync_mode, bool, 19,19)
 
 #define UIOMEM_STATIC_DEVICE_OPTION_DEFAULT (2) /* coherent=false, cache=true, shareable=false */
-#define UIOMEM_STATIC_DEVICE_OPTION_DESC " coherent=option[2],cache=option[1],shareable=option[0]"
+#define UIOMEM_STATIC_DEVICE_OPTION_DESC " set_sync_mode=option[19],sync_always=option[18],sync_mode=option[17:16] coherent=option[2],cache=option[1],shareable=option[0]";
+
+/**
+ * uiomem_property_read_sync_mode() - Read "sync_mode" and "sync_always" property of a device.
+ * @dev:        handle to the device structure.
+ * @value:      address of sync_mode value.
+ * Return:      Success(=0) or error status(<0).
+ */
+static int  uiomem_property_read_sync_mode(struct device *dev, int* value)
+{
+    u64 option;
+    u32 u32_value;
+    int sync_mode = *value;
+    int update    = 0;
+    int status    = 0;
+    /*
+     * sync-mode, sync_always in option property of a device
+     */
+    if (uiomem_property_read_option(dev, &option) == 0) {
+        bool set_sync_mode = uiomem_get_option_set_sync_mode(option);
+        bool sync_always   = uiomem_get_option_sync_always(option);
+        int  new_sync_mode = uiomem_get_option_sync_mode(option);
+        if (set_sync_mode) {
+            if ((new_sync_mode < SYNC_MODE_MIN) || (new_sync_mode > SYNC_MODE_MAX)) {
+                dev_err(dev, "invalid option property sync-mode value=%u\n", new_sync_mode);
+                status = -EINVAL;
+                goto done;
+            }
+            sync_mode &= ~(SYNC_ALWAYS | SYNC_MODE_MASK);
+            sync_mode |= (new_sync_mode & SYNC_MODE_MASK);
+            if (sync_always)
+                sync_mode |= SYNC_ALWAYS;
+            update |= 0x01;
+        }
+    }
+    /*
+     * sync-mode property of a device
+     */
+    if (uiomem_property_read_u32(dev, "sync-mode", &u32_value) == 0) {
+        if ((u32_value < SYNC_MODE_MIN) || (u32_value > SYNC_MODE_MAX)) {
+            dev_err(dev, "invalid sync-mode property value=%u\n", u32_value);
+            status = -EINVAL;
+            goto done;
+        }
+        sync_mode &= ~SYNC_MODE_MASK;
+        sync_mode |= (int)u32_value;
+        update |= 0x02;
+    }
+    /*
+     * sync-always property of a device
+     */
+    if (uiomem_property_read_bool(dev, "sync-always")) {
+        sync_mode |= SYNC_ALWAYS;
+        update |= 0x04;
+    }
+    if (update != 0)
+        *value = sync_mode;
+ done:
+    return status;
+}
 
 /**
  * uiomem_device_list_search()    - Search uiomem device entry from list by name or number.
@@ -2269,22 +2334,10 @@ static int uiomem_platform_device_probe(struct device *dev, struct resource* res
         mem_size        = resource_size(obj->mem_region);
     }
     /*
-     * sync-mode property
+     * sync-mode/sync_always property
      */
-    if (uiomem_property_read_u32(dev, "sync-mode", &u32_value) == 0) {
-        if ((u32_value < SYNC_MODE_MIN) || (u32_value > SYNC_MODE_MAX)) {
-            dev_err(dev, "invalid sync-mode property value=%d\n", u32_value);
-            retval = -EINVAL;
-            goto failed;
-        }
-        obj->sync_mode &= ~SYNC_MODE_MASK;
-        obj->sync_mode |= (int)u32_value;
-    }
-    /*
-     * sync-always property
-     */
-    if (uiomem_property_read_bool(dev, "sync-always")) {
-        obj->sync_mode |= SYNC_ALWAYS;
+    if ((retval = uiomem_property_read_sync_mode(dev, &obj->sync_mode)) != 0) {
+        goto failed;
     }
     /*
      * sync-direction property
