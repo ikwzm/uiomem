@@ -66,7 +66,7 @@ MODULE_DESCRIPTION("User space mappable io-memory device driver");
 MODULE_AUTHOR("ikwzm");
 MODULE_LICENSE("Dual BSD/GPL");
 
-#define DRIVER_VERSION     "1.4.0-beta.1"
+#define DRIVER_VERSION     "1.5.0-alpha.1"
 #define DRIVER_NAME        "uiomem"
 #define DEVICE_NAME_FORMAT "uiomem%d"
 #define DEVICE_MAX_NUM      256
@@ -1643,11 +1643,12 @@ static void uiomem_object_put(struct uiomem_object* this)
  * * uiomem_device_list_remove_entry()   - Remove uiomem device entry from list with remove function
  * * uiomem_device_list_cleanup()        - Remove all uiomem device entry from list.
  * * uiomem_device_list_search()         - Search uiomem device entry from list by name or number.
- * * uiomem_get_device_name_property()   - Get "device-name"  property from uiomem device entry.
- * * uiomem_get_minor_number_property()  - Get "minor-number" property from uiomem device entry.
- * * uiomem_get_addr_property()          - Get "addr"         property from uiomem device entry.
- * * uiomem_get_size_property()          - Get "size"         property from uiomem device entry.
- * * uiomem_get_option_property()        - Get "option"       property from uiomem device entry.
+ * * uiomem_property_read_device_name()  - Read "device-name"  property of a device.
+ * * uiomem_property_read_minor_number() - Read "minor-number" property of a device.
+ * * uiomem_property_read_option()       - Read "option"       property of a device.
+ * * uiomem_property_read_u64()          - Read the u64 property specified by @propname.
+ * * uiomem_property_read_u32()          - Read the u32 property specified by @propname.
+ * * uiomem_property_read_bool()         - Read the boolean property specified by @propname.
  */
 #include <linux/property.h>
 
@@ -1674,58 +1675,91 @@ static DEFINE_MUTEX(    uiomem_device_list_sem);
 #endif
 
 /**
- * uiomem_get_device_name_property()  - Get "device-name"  property from uiomem device.
+ * uiomem_property_read_u64()  - Read the u64 property specified by @propname.
  * @dev:        handle to the device structure.
- * @name:       address of device name.
+ * @propname:   name of property to be searched.
+ * @out_value:  pointer to property value, modified only if return value is 0.
  * Return:      Success(=0) or error status(<0).
  */
-static inline int uiomem_get_device_name_property(struct device *dev, const char** name)
+static int uiomem_property_read_u64(struct device* dev, const char* propname, u64* out_value)
 {
-    return device_property_read_string(dev, "device-name", name);
+    u32    u32_value;
+    u64    u64_value;
+    int    retval;
+    if ((retval = device_property_read_u64(dev, propname, &u64_value)) == 0) {
+        *out_value = u64_value;
+        return 0;
+    }
+    if ((retval = device_property_read_u32(dev, propname, &u32_value)) == 0) {
+        *out_value = (u64)u32_value;
+        return 0;
+    }
+    return retval;
 }
 
 /**
- * uiomem_get_minor_number_property() - Get "minor-number" property from uiomem device.
+ * uiomem_property_read_u32()  - Read the u32 property specified by @propname.
  * @dev:        handle to the device structure.
- * @value:      address of minor number value.
+ * @propname:   name of property to be searched.
+ * @out_value:  pointer to property value, modified only if return value is 0.
  * Return:      Success(=0) or error status(<0).
  */
-static inline int uiomem_get_minor_number_property(struct device *dev, u32* value)
+static int uiomem_property_read_u32(struct device* dev, const char* propname, u32* out_value)
 {
-    return device_property_read_u32(dev, "minor-number", value);
+    u32    u32_value;
+    int    retval;
+    if ((retval = device_property_read_u32(dev, propname, &u32_value)) == 0)
+        *out_value = (u32)u32_value;
+    return retval;
 }
 
 /**
- * * uiomem_get_addr_property()          - Get "addr" property from uiomem device entry.
+ * uiomem_property_read_bool() - Read the boolean property specified by @propname.
  * @dev:        handle to the device structure.
- * @value:      address of iomem size value.
- * Return:      Success(=0) or error status(<0).
+ * @propname:   name of property to be searched.
+ * Return:      true if property @propname is present. Otherwise, returns false.
  */
-static inline int uiomem_get_addr_property(struct device *dev, u64* value)
+static bool uiomem_property_read_bool(struct device* dev, const char* propname)
 {
-    return device_property_read_u64(dev, "addr", value);
+    return device_property_read_bool(dev, propname);
 }
 
 /**
- * * uiomem_get_size_property()          - Get "size" property from uiomem device entry.
+ * uiomem_property_read_device_name() - Read "device-name" property of a device.
  * @dev:        handle to the device structure.
- * @value:      address of iomem size value.
+ * @out_value:  pointer to device name, modified only if return value is 0.
  * Return:      Success(=0) or error status(<0).
  */
-static inline int uiomem_get_size_property(struct device *dev, u64* value)
+static int  uiomem_property_read_device_name(struct device *dev, const char** out_value)
 {
-    return device_property_read_u64(dev, "size", value);
+    const char* device_name = NULL;
+    int         retval;
+    retval = device_property_read_string(dev, "device-name", &device_name);
+    if (retval == 0)
+        *out_value = device_name;
+    return retval;
 }
 
 /**
- * uiomem_get_option_property() - Get "option" property from uiomem device.
+ * uiomem_property_read_minor_number() - Read "minor-number" property of a device.
  * @dev:        handle to the device structure.
- * @value:      address of option value.
+ * @out_value:  pointer to minor number value, modified only if return value is 0.
  * Return:      Success(=0) or error status(<0).
  */
-static inline int uiomem_get_option_property(struct device *dev, u64* value)
+static int  uiomem_property_read_minor_number(struct device *dev, u32* out_value)
 {
-    return device_property_read_u64(dev, "option", value);
+    return uiomem_property_read_u32(dev, "minor-number", out_value);
+}
+
+/**
+ * uiomem_property_read_option() - Read "option" property of a device.
+ * @dev:        handle to the device structure.
+ * @out_value:  pointer to option value, modified only if return value is 0.
+ * Return:      Success(=0) or error status(<0).
+ */
+static int uiomem_property_read_option(struct device *dev, u64* value)
+{
+    return uiomem_property_read_u64(dev, "option", value);
 }
 /**
  * uiomem_get_option_shareable()   - Get shareable property from option[0:0].
@@ -1775,14 +1809,14 @@ static struct uiomem_device_entry* uiomem_device_list_search(struct device *dev,
         if (name != NULL) {
             const char* device_name;
             found_by_name = false;
-            if (uiomem_get_device_name_property(entry->dev, &device_name) == 0) 
+            if (uiomem_property_read_device_name(entry->dev, &device_name) == 0) 
                 if (strcmp(name, device_name) == 0)
                     found_by_name = true;
         }
         if (id >= 0) {
             u32 minor_number;
             found_by_id = false;
-            if (uiomem_get_minor_number_property(entry->dev, &minor_number) == 0) 
+            if (uiomem_property_read_minor_number(entry->dev, &minor_number) == 0) 
                 if (id == minor_number)
                     found_by_id = true;
         }
@@ -2063,32 +2097,6 @@ static struct device* uiomem_platform_device_create(const char* name, int id, u6
 #endif
 
 /**
- * of_property_read_ulong() -  Find and read a unsigned long intger from a property.
- * @node:       device node which the property value is to be read.
- * @propname:   name of property to be searched.
- * @out_value:  pointer to return value, modified only if return value is 0.
- * Return:      Success(=0) or error status(<0).
- */
-static int of_property_read_ulong(const struct device_node* node, const char* propname, u64* out_value)
-{
-    u32    u32_value;
-    u64    u64_value;
-    int    retval;
-
-    if ((retval = of_property_read_u64(node, propname, &u64_value)) == 0) {
-        *out_value = u64_value;
-        return 0;
-    }
-      
-    if ((retval = of_property_read_u32(node, propname, &u32_value)) == 0) {
-        *out_value = (u64)u32_value;
-        return 0;
-    }
-      
-    return retval;
-}
-
-/**
  * uiomem_platform_device_remove() - Remove call for the uiomem platform device.
  * @dev:        handle to the device structure.
  * Return:      Success(=0) or error status(<0).
@@ -2179,9 +2187,7 @@ static int uiomem_platform_device_probe(struct device *dev, struct resource* res
     /*
      * minor-number property
      */
-    if        (uiomem_get_minor_number_property(dev, &u32_value) == 0) {
-        minor_number = u32_value;
-    } else if (of_property_read_u32(dev->of_node, "minor-number", &u32_value) == 0) {
+    if (uiomem_property_read_minor_number(dev, &u32_value) == 0) {
         minor_number = u32_value;
     } else {
         minor_number = -1;
@@ -2189,9 +2195,7 @@ static int uiomem_platform_device_probe(struct device *dev, struct resource* res
     /*
      * device-name property
      */
-    if (uiomem_get_device_name_property(dev, &device_name) != 0)
-        device_name = of_get_property(dev->of_node, "device-name", NULL);
-    if (IS_ERR_OR_NULL(device_name)) {
+    if (uiomem_property_read_device_name(dev, &device_name) != 0) {
         if (minor_number < 0)
             device_name = dev_name(dev);
         else
@@ -2213,9 +2217,9 @@ static int uiomem_platform_device_probe(struct device *dev, struct resource* res
     /*
      * shareable property
      */
-    if (of_property_read_bool(dev->of_node, "shareable")) {
+    if (uiomem_property_read_bool(dev, "shareable")) {
         obj->shareable = true;
-    } else if (uiomem_get_option_property(dev, &u64_value) == 0) {
+    } else if (uiomem_property_read_option(dev, &u64_value) == 0) {
         obj->shareable = uiomem_get_option_shareable(u64_value);
     } else {
         obj->shareable = false;
@@ -2223,16 +2227,16 @@ static int uiomem_platform_device_probe(struct device *dev, struct resource* res
     /*
      * cache property
      */
-    if        (of_property_read_bool(dev->of_node, "cache-off"        )) {
+    if        (uiomem_property_read_bool(dev, "cache-off"        )) {
         obj->cached   = false;
         obj->coherent = true;
-    } else if (of_property_read_bool(dev->of_node, "cache-noncoherent")) {
+    } else if (uiomem_property_read_bool(dev, "cache-noncoherent")) {
         obj->cached   = true;
         obj->coherent = false;
-    } else if (of_property_read_bool(dev->of_node, "cache-coherent"   )) {
+    } else if (uiomem_property_read_bool(dev, "cache-coherent"   )) {
         obj->cached   = true;
         obj->coherent = true;
-    } else if (uiomem_get_option_property(dev, &u64_value) == 0) {
+    } else if (uiomem_property_read_option(dev, &u64_value) == 0) {
         obj->cached   = uiomem_get_option_cached(u64_value);
         obj->coherent = (obj->cached == false) ? true :
                         uiomem_get_option_coherent(u64_value);
@@ -2267,7 +2271,7 @@ static int uiomem_platform_device_probe(struct device *dev, struct resource* res
     /*
      * sync-mode property
      */
-    if (of_property_read_u32(dev->of_node, "sync-mode", &u32_value) == 0) {
+    if (uiomem_property_read_u32(dev, "sync-mode", &u32_value) == 0) {
         if ((u32_value < SYNC_MODE_MIN) || (u32_value > SYNC_MODE_MAX)) {
             dev_err(dev, "invalid sync-mode property value=%d\n", u32_value);
             retval = -EINVAL;
@@ -2279,13 +2283,13 @@ static int uiomem_platform_device_probe(struct device *dev, struct resource* res
     /*
      * sync-always property
      */
-    if (of_property_read_bool(dev->of_node, "sync-always")) {
+    if (uiomem_property_read_bool(dev, "sync-always")) {
         obj->sync_mode |= SYNC_ALWAYS;
     }
     /*
      * sync-direction property
      */
-    if (of_property_read_u32(dev->of_node, "sync-direction", &u32_value) == 0) {
+    if (uiomem_property_read_u32(dev, "sync-direction", &u32_value) == 0) {
         if (u32_value > DIR_MAX) {
             dev_err(dev, "invalid sync-direction property value=%d\n", u32_value);
             retval = -EINVAL;
@@ -2296,7 +2300,7 @@ static int uiomem_platform_device_probe(struct device *dev, struct resource* res
     /*
      * sync-offset property
      */
-    if (of_property_read_ulong(dev->of_node, "sync-offset", &u64_value) == 0) {
+    if (uiomem_property_read_u64(dev, "sync-offset", &u64_value) == 0) {
         if (u64_value >= mem_size) {
             dev_err(dev, "invalid sync-offset property value=%llu\n", u64_value);
             retval = -EINVAL;
@@ -2307,7 +2311,7 @@ static int uiomem_platform_device_probe(struct device *dev, struct resource* res
     /*
      * sync-size property
      */
-    if (of_property_read_ulong(dev->of_node, "sync-size", &u64_value) == 0) {
+    if (uiomem_property_read_u64(dev, "sync-size", &u64_value) == 0) {
         if ((u64_value > SIZE_MAX) ||
             !RANGE_VALID(mem_size, obj->sync_offset, u64_value)) {
             dev_err(dev, "invalid sync-size property value=%llu\n", (unsigned long long)u64_value);
