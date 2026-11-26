@@ -97,5 +97,7 @@ enum {
 #define UIOMEM_IOCTL_GET_DEV_INFO        _IOR (UIOMEM_IOCTL_MAGIC, 7, uiomem_ioctl_dev_info)
 #define UIOMEM_IOCTL_GET_SYNC            _IOR (UIOMEM_IOCTL_MAGIC, 8, uiomem_ioctl_sync_args)
 #define UIOMEM_IOCTL_SET_SYNC            _IOW (UIOMEM_IOCTL_MAGIC, 9, uiomem_ioctl_sync_args)
+#define UIOMEM_IOCTL_GET_SYNC_MODE       _IOR (UIOMEM_IOCTL_MAGIC,11, uint32_t)
+#define UIOMEM_IOCTL_SET_SYNC_MODE       _IOW (UIOMEM_IOCTL_MAGIC,12, uint32_t)
 
 #endif /* #ifndef UIOMEM_IOCTL_H */

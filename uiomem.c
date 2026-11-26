@@ -66,7 +66,7 @@ MODULE_DESCRIPTION("User space mappable io-memory device driver");
 MODULE_AUTHOR("ikwzm");
 MODULE_LICENSE("Dual BSD/GPL");
 
-#define DRIVER_VERSION     "1.5.0-alpha.3"
+#define DRIVER_VERSION     "1.5.0-alpha.4"
 #define DRIVER_NAME        "uiomem"
 #define DEVICE_NAME_FORMAT "uiomem%d"
 #define DEVICE_MAX_NUM      256
@@ -98,13 +98,13 @@ MODULE_LICENSE("Dual BSD/GPL");
 #endif
 
 #if     (UIOMEM_CONFIG == 0)
-#define IOCTL_VERSION       3
-#elif   defined(UIOMEM_IOCTL) && (UIOMEM_IOCTL >  3)
-#define IOCTL_VERSION       3
+#define IOCTL_VERSION       4
+#elif   defined(UIOMEM_IOCTL) && (UIOMEM_IOCTL >  4)
+#define IOCTL_VERSION       4
 #elif   defined(UIOMEM_IOCTL) && (UIOMEM_IOCTL >= 0)
 #define IOCTL_VERSION       UIOMEM_IOCTL
 #elif   defined(CONFIG_UIOMEM_IOCTL)
-#define IOCTL_VERSION       3
+#define IOCTL_VERSION       4
 #else
 #define IOCTL_VERSION       0
 #endif
@@ -1051,6 +1051,8 @@ enum {
 #define UIOMEM_IOCTL_GET_DEV_INFO        _IOR (UIOMEM_IOCTL_MAGIC, 7, uiomem_ioctl_dev_info)
 #define UIOMEM_IOCTL_GET_SYNC            _IOR (UIOMEM_IOCTL_MAGIC, 8, uiomem_ioctl_sync_args)
 #define UIOMEM_IOCTL_SET_SYNC            _IOW (UIOMEM_IOCTL_MAGIC, 9, uiomem_ioctl_sync_args)
+#define UIOMEM_IOCTL_GET_SYNC_MODE       _IOR (UIOMEM_IOCTL_MAGIC,11, uint32_t)
+#define UIOMEM_IOCTL_SET_SYNC_MODE       _IOW (UIOMEM_IOCTL_MAGIC,12, uint32_t)
 
 #endif /* #ifndef UIOMEM_IOCTL_H */
 #endif /* #if (IOCTL_VERSION > 0) */
@@ -1227,8 +1229,10 @@ static long uiomem_device_file_ioctl(struct file* file, unsigned int cmd, unsign
                     case 2   : this->sync_direction = 2; break;
                     default  : /* none */                break;
                 }
+#if (IOCTL_VERSION < 4)
                 if (sync_mode > 0)
                     this->sync_mode = sync_mode;
+#endif
                 switch(sync_command) {
                     case UIOMEM_IOCTL_FLAGS_SYNC_CMD_FOR_CPU:
                         this->sync_for_cpu = 1;
@@ -1280,6 +1284,43 @@ static long uiomem_device_file_ioctl(struct file* file, unsigned int cmd, unsign
             mutex_unlock(&this->sem);
             break;
         }
+#if (IOCTL_VERSION >= 4)
+        case UIOMEM_IOCTL_GET_SYNC_MODE: {
+            uint32_t sync_mode;
+            if (mutex_lock_interruptible(&this->sem) != 0) {
+                result = -ERESTARTSYS;
+                break;
+            }
+            sync_mode = (uint32_t)this->sync_mode;
+            mutex_unlock(&this->sem);
+            if (copy_to_user(argp, &sync_mode, sizeof(sync_mode)) != 0)
+                result = -EFAULT;
+            else 
+                result = 0;
+            break;
+        }
+        case UIOMEM_IOCTL_SET_SYNC_MODE: {
+            uint32_t sync_mode;
+            if (copy_from_user(&sync_mode, argp, sizeof(sync_mode)) != 0) {
+                result = -EFAULT;
+                break;
+            }
+            if (((sync_mode & ~(SYNC_MODE_MASK | SYNC_ALWAYS)) != 0) ||
+                ((sync_mode & SYNC_MODE_MASK) < SYNC_MODE_MIN) ||
+                ((sync_mode & SYNC_MODE_MASK) > SYNC_MODE_MAX)) {
+                result = -EINVAL;
+                break;
+            }
+            if (mutex_lock_interruptible(&this->sem) != 0) {
+                result = -ERESTARTSYS;
+                break;
+            }
+            this->sync_mode = sync_mode;
+            mutex_unlock(&this->sem);
+            result = 0;
+            break;
+        }
+#endif
         default:
             result = -ENOTTY;
     }
