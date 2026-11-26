@@ -66,7 +66,7 @@ MODULE_DESCRIPTION("User space mappable io-memory device driver");
 MODULE_AUTHOR("ikwzm");
 MODULE_LICENSE("Dual BSD/GPL");
 
-#define DRIVER_VERSION     "1.5.0-alpha.2"
+#define DRIVER_VERSION     "1.5.0-alpha.3"
 #define DRIVER_NAME        "uiomem"
 #define DEVICE_NAME_FORMAT "uiomem%d"
 #define DEVICE_MAX_NUM      256
@@ -221,7 +221,7 @@ enum uiomem_direction {
 #define SYNC_MODE_WRITECOMBINE  (0x02)
 #define SYNC_MODE_DMACOHERENT   (0x03)
 #define SYNC_MODE_MASK          (0x03)
-#define SYNC_MODE_MIN           (0x01)
+#define SYNC_MODE_MIN           (0x00)
 #define SYNC_MODE_MAX           (0x03)
 #define SYNC_ALWAYS             (0x04)
 
