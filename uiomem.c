@@ -66,7 +66,7 @@ MODULE_DESCRIPTION("User space mappable io-memory device driver");
 MODULE_AUTHOR("ikwzm");
 MODULE_LICENSE("Dual BSD/GPL");
 
-#define DRIVER_VERSION     "1.5.0-alpha.5"
+#define DRIVER_VERSION     "1.5.0-alpha.6"
 #define DRIVER_NAME        "uiomem"
 #define DEVICE_NAME_FORMAT "uiomem%d"
 #define DEVICE_MAX_NUM      256
@@ -2269,19 +2269,29 @@ static int uiomem_platform_device_probe(struct device *dev, struct resource* res
         res = &resource;
     }
 
+    if (res->end < res->start) {
+        dev_err(dev, "invalid resource range(start=%pad,end=%pad).\n", &res->start, &res->end);
+        retval = -EINVAL;
+        goto failed;
+    }
     if (resource_size(res) == 0) {
         dev_err(dev, "invalid resource size(=%zu).\n", (size_t)resource_size(res));
         retval = -EINVAL;
         goto failed;
     }
-    if ((resource_size(res) & ~PAGE_MASK) != 0) {
-        dev_err(dev, "invalid resource size(=%zu), size must be page alignemnt(=%zu).\n",
+    if (resource_size(res) > SIZE_MAX) {
+        dev_err(dev, "resource size(=%llu) is too large.\n", (unsigned long long)resource_size(res));
+        retval = -EINVAL;
+        goto failed;
+    }
+    if (!IS_ALIGNED(resource_size(res),PAGE_SIZE)) {
+        dev_err(dev, "invalid resource size(=%zu), size must be page alignment(=%zu).\n",
                 (size_t)resource_size(res), (size_t)PAGE_SIZE);
         retval = -EINVAL;
         goto failed;
     }
-    if ((res->start & ~PAGE_MASK) != 0) {
-        dev_err(dev, "invalid resource addr(=%pad), addr must be page alignemnt(=%zu).\n",
+    if (!IS_ALIGNED(res->start, PAGE_SIZE)) {
+        dev_err(dev, "invalid resource addr(=%pad), addr must be page alignment(=%zu).\n",
                 &res->start, (size_t)PAGE_SIZE);
         retval = -EINVAL;
         goto failed;
