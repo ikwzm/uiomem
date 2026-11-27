@@ -66,7 +66,7 @@ MODULE_DESCRIPTION("User space mappable io-memory device driver");
 MODULE_AUTHOR("ikwzm");
 MODULE_LICENSE("Dual BSD/GPL");
 
-#define DRIVER_VERSION     "1.5.0-alpha.4"
+#define DRIVER_VERSION     "1.5.0-alpha.5"
 #define DRIVER_NAME        "uiomem"
 #define DEVICE_NAME_FORMAT "uiomem%d"
 #define DEVICE_MAX_NUM      256
@@ -2239,31 +2239,34 @@ static int uiomem_platform_device_probe(struct device *dev, struct resource* res
     size_t                 mem_size;
     struct uiomem_object*  obj          = NULL;
     const char*            device_name  = NULL;
+    struct resource        resource;
 
     /*
      * check handle to the resource structure.
      */
     if (res == NULL) {
-        struct device_node* np = of_parse_phandle(dev->of_node, "memory-region", 0);
+        struct device_node*  np; 
+        struct reserved_mem* rmem;
+        np = of_parse_phandle(dev->of_node, "memory-region", 0);
         if (np == NULL) {
-            dev_err(dev, "can not found resource or memory region\n");
+            dev_err(dev, "failed to find memory-region property\n");
+            retval = -EINVAL;
+            goto failed;
+        }
+        rmem = of_reserved_mem_lookup(np);
+        of_node_put(np);
+        if (rmem == NULL) {
+            dev_err(dev, "failed to acquire memory region\n");
             retval = -EINVAL;
             goto failed;
         } else {
-            struct reserved_mem* rmem = of_reserved_mem_lookup(np);
-            of_node_put(np);
-            if (rmem == NULL) {
-                dev_err(dev, "failed to acquire memory region\n");
-                retval = -EINVAL;
-                goto failed;
-            } else {
-                struct resource resource_list[] = {DEFINE_RES_MEM(rmem->base,rmem->size)};
-                if (info_enable) {
-                    dev_info(dev, "assigned reserved memory node %s\n", rmem->name);
-                }
-                res = &resource_list[0];
-            }
+            struct resource resource_list[] = {DEFINE_RES_MEM(rmem->base,rmem->size)};
+            resource = resource_list[0];
         }
+        if (info_enable) {
+            dev_info(dev, "assigned reserved memory node %s\n", rmem->name);
+        }
+        res = &resource;
     }
 
     if (resource_size(res) == 0) {
