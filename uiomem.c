@@ -66,7 +66,7 @@ MODULE_DESCRIPTION("User space mappable io-memory device driver");
 MODULE_AUTHOR("ikwzm");
 MODULE_LICENSE("Dual BSD/GPL");
 
-#define DRIVER_VERSION     "1.5.0-alpha.6"
+#define DRIVER_VERSION     "1.5.0-alpha.7"
 #define DRIVER_NAME        "uiomem"
 #define DEVICE_NAME_FORMAT "uiomem%d"
 #define DEVICE_MAX_NUM      256
@@ -1207,7 +1207,7 @@ static long uiomem_device_file_ioctl(struct file* file, unsigned int cmd, unsign
                 break;
             }
 #else
-            if (GET_U_DMA_BUF_IOCTL_FLAGS_SYNC_FAST(&sync_args) != 0) {
+            if (GET_UIOMEM_IOCTL_FLAGS_SYNC_FAST(&sync_args) != 0) {
                 result = -EINVAL;
                 break;
             }
