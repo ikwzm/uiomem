@@ -37,6 +37,7 @@
 #include <linux/io.h>
 #include <linux/ioport.h>
 #include <linux/kernel.h>
+#include <linux/mm.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/of.h>
@@ -66,7 +67,7 @@ MODULE_DESCRIPTION("User space mappable io-memory device driver");
 MODULE_AUTHOR("ikwzm");
 MODULE_LICENSE("Dual BSD/GPL");
 
-#define DRIVER_VERSION     "1.5.0-alpha.7"
+#define DRIVER_VERSION     "1.5.0-alpha.8"
 #define DRIVER_NAME        "uiomem"
 #define DEVICE_NAME_FORMAT "uiomem%d"
 #define DEVICE_MAX_NUM      256
@@ -2296,8 +2297,8 @@ static int uiomem_platform_device_probe(struct device *dev, struct resource* res
         retval = -EINVAL;
         goto failed;
     }
-    if (pfn_valid(PFN_DOWN(res->start)) || pfn_valid(PFN_DOWN(res->end)))
-    {
+    if (region_intersects(res->start, resource_size(res), IORESOURCE_SYSTEM_RAM, IORES_DESC_NONE)
+        != REGION_DISJOINT) {
         dev_err(dev, "invalid resource addr(=%pad) size(=%zu), this region is used by the kernel.\n",
                 &res->start, (size_t)resource_size(res));
         retval = -EINVAL;
