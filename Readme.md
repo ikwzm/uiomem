@@ -7,9 +7,9 @@ See the develop branch for this project for details.
 
 https://github.com/ikwzm/uiomem/tree/develop
 
-Currently 1.4.0-beta.1 is tentatively released.
+Currently 1.5.0-beta.1 is tentatively released.
 
-https://github.com/ikwzm/uiomem/tree/v1.4.0-beta.1.
+https://github.com/ikwzm/uiomem/tree/v1.5.0-beta.1.
 
 # Overview
 
@@ -131,7 +131,7 @@ The configurable range is 0 to 8, and the default value is 4.
 
 ```console
 shell$ sudo insmod uiomem.ko uiomem0_addr=0x0400000000 uiomem0_size=0x00040000
-[  562.657246] uiomem uiomem0: driver version = 1.4.0-beta.1
+[  562.657246] uiomem uiomem0: driver version = 1.5.0-beta.1
 [  562.657264] uiomem uiomem0: ioctl version  = 1
 [  562.657264] uiomem uiomem0: major number   = 238
 [  562.657270] uiomem uiomem0: minor number   = 0
@@ -203,7 +203,7 @@ When the device tree contains an entry like the following, uiomem creates a devi
 
 ```console
 shell$ sudo insmod uiomem.ko
-[  773.889476] uiomem uiomem0: driver version = 1.4.0-beta.1
+[  773.889476] uiomem uiomem0: driver version = 1.5.0-beta.1
 [  773.889496] uiomem uiomem0: ioctl version  = 1
 [  773.889496] uiomem uiomem0: major number   = 237
 [  773.889501] uiomem uiomem0: minor number   = 0
@@ -671,6 +671,8 @@ The ioctl can do the following
  * `UIOMEM_IOCTL_SET_SYNC`
  * `UIOMEM_IOCTL_SET_SYNC_FOR_CPU`
  * `UIOMEM_IOCTL_SET_SYNC_FOR_DEVICE`
+ * `UIOMEM_IOCTL_GET_SYNC_MODE`
+ * `UIOMEM_IOCTL_SET_SYNC_MODE`
 
 ### uiomem-ioctl.h
 
@@ -746,6 +748,8 @@ enum {
 #define UIOMEM_IOCTL_GET_DEV_INFO        _IOR (UIOMEM_IOCTL_MAGIC, 7, uiomem_ioctl_dev_info)
 #define UIOMEM_IOCTL_GET_SYNC            _IOR (UIOMEM_IOCTL_MAGIC, 8, uiomem_ioctl_sync_args)
 #define UIOMEM_IOCTL_SET_SYNC            _IOW (UIOMEM_IOCTL_MAGIC, 9, uiomem_ioctl_sync_args)
+#define UIOMEM_IOCTL_GET_SYNC_MODE       _IOR (UIOMEM_IOCTL_MAGIC,11, uint32_t)
+#define UIOMEM_IOCTL_SET_SYNC_MODE       _IOW (UIOMEM_IOCTL_MAGIC,12, uint32_t)
 
 #endif /* #ifndef UIOMEM_IOCTL_H */
 ```
@@ -1043,6 +1047,30 @@ Use `SYNC_FAST` when the application manages synchronization explicitly and need
         SET_UIOMEM_IOCTL_FLAGS_SYNC_FAST(&sync_args, 1);
         SET_UIOMEM_IOCTL_FLAGS_SYNC_CMD(&sync_args, UIOMEM_IOCTL_FLAGS_SYNC_CMD_FOR_CPU);
         status = ioctl(fd, UIOMEM_IOCTL_SET_SYNC, &sync_args);
+        close(fd);
+    }
+```
+
+### `UIOMEM_IOCTL_GET_SYNC_MODE`
+
+This ioctl is for get sync_mode.
+
+```C:uiomem-ioctl-test.c
+    if ((fd = open("/dev/uiomem0", O_RDWR)) != -1) {
+        uint32_t sync_mode;
+        status = ioctl(fd, UIOMEM_IOCTL_GET_SYNC_MODE, &sync_mode);
+        close(fd);
+    }
+```
+
+### `UIOMEM_IOCTL_SET_SYNC_MODE`
+
+This ioctl is for set sync_mode.
+
+```C:uiomem-ioctl-test.c
+    if ((fd = open("/dev/uiomem0", O_RDWR)) != -1) {
+        uint32_t sync_mode = 2;
+        status = ioctl(fd, UIOMEM_IOCTL_SET_SYNC_MODE, &sync_mode);
         close(fd);
     }
 ```
